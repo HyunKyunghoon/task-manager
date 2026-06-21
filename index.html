@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>과제매니저 - 대학생 과제 관리 & 제출 알림</title>
+  <!-- SEO Meta Tags -->
+  <meta name="description" content="대학생을 위한 깔끔하고 직관적인 과제 관리 및 마감 알림 서비스. 과제 일정부터 제출 상태까지 한눈에 확인하세요.">
+  <meta name="keywords" content="과제매니저, 과제관리, 대학생, 마감알림, 학사일정">
+  <!-- Pretendard Font -->
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css" />
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+  <!-- Custom Stylesheet -->
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- 1. 가짜 로그인 오버레이 -->
+  <div id="login-overlay" class="login-overlay">
+    <div class="login-card">
+      <div class="login-header">
+        <i class="fa-solid fa-graduation-cap login-logo-icon"></i>
+        <h1>과제매니저</h1>
+        <p>대학 생활의 동반자, 과제 일정을 스마트하게 관리하세요.</p>
+      </div>
+      <form id="login-form" onsubmit="event.preventDefault(); handleLogin();">
+        <div class="input-group">
+          <label for="nickname-input">사용할 닉네임</label>
+          <input type="text" id="nickname-input" placeholder="학번에 어울리는 닉네임을 입력하세요 (예: 코딩하는전공자)" required minlength="2" maxlength="15">
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">시작하기</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 메인 애플리케이션 화면 (로그인 후 표시) -->
+  <div id="app-container" class="app-container hidden">
+    <!-- 2. 헤더 및 네비게이션 -->
+    <header class="main-header">
+      <div class="header-container">
+        <div class="logo-area">
+          <i class="fa-solid fa-graduation-cap logo-icon"></i>
+          <span class="logo-text">과제매니저</span>
+        </div>
+        <div class="user-area">
+          <span class="user-greeting"><strong id="user-display-name"></strong>님, 환영합니다!</span>
+          <button onclick="handleLogout()" class="btn btn-outline-nav btn-sm" id="btn-logout" title="로그아웃">
+            <i class="fa-solid fa-right-from-bracket"></i> 로그아웃
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- 메인 레이아웃 컨테이너 -->
+    <main class="main-content">
+      
+      <!-- 3. 마감 알림 대시보드 영역 -->
+      <section class="notification-dashboard" aria-label="마감 알림 영역">
+        <h2 class="section-title"><i class="fa-solid fa-bell notification-bell"></i> 마감 임박 알림</h2>
+        <div class="alarm-grid">
+          
+          <!-- 당일 마감 카드 -->
+          <div class="alarm-card deadline-today" id="alarm-today-container">
+            <div class="alarm-header">
+              <span class="alarm-badge text-today">D-DAY</span>
+              <span class="alarm-count" id="count-today">0</span>
+            </div>
+            <h3 class="alarm-title">오늘 마감</h3>
+            <ul class="alarm-list" id="list-today">
+              <li class="empty-alarm-item">오늘 마감 예정인 과제가 없습니다. 🎉</li>
+            </ul>
+          </div>
+
+          <!-- 1일 이내 마감 카드 -->
+          <div class="alarm-card deadline-tomorrow" id="alarm-tomorrow-container">
+            <div class="alarm-header">
+              <span class="alarm-badge text-tomorrow">D-1</span>
+              <span class="alarm-count" id="count-tomorrow">0</span>
+            </div>
+            <h3 class="alarm-title">1일 이내 마감</h3>
+            <ul class="alarm-list" id="list-tomorrow">
+              <li class="empty-alarm-item">1일 이내 마감 예정인 과제가 없습니다.</li>
+            </ul>
+          </div>
+
+          <!-- 3일 이내 마감 카드 -->
+          <div class="alarm-card deadline-three-days" id="alarm-three-days-container">
+            <div class="alarm-header">
+              <span class="alarm-badge text-three-days">D-3</span>
+              <span class="alarm-count" id="count-three-days">0</span>
+            </div>
+            <h3 class="alarm-title">3일 이내 마감</h3>
+            <ul class="alarm-list" id="list-three-days">
+              <li class="empty-alarm-item">3일 이내 마감 예정인 과제가 없습니다.</li>
+            </ul>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- 4. 검색, 필터 및 추가 제어 바 -->
+      <section class="control-panel" aria-label="과제 검색 및 필터">
+        <div class="search-box">
+          <i class="fa-solid fa-magnifying-glass search-icon"></i>
+          <input type="text" id="search-input" placeholder="수업명 또는 과제 제목으로 검색..." oninput="handleFilterChange()">
+        </div>
+        
+        <div class="filter-group">
+          <div class="select-wrapper">
+            <label for="filter-status" class="sr-only">진행 상태 필터</label>
+            <select id="filter-status" onchange="handleFilterChange()">
+              <option value="all">모든 진행 상태</option>
+              <option value="todo">시작 전</option>
+              <option value="in_progress">진행 중</option>
+              <option value="draft">초안 완료</option>
+              <option value="done">제출 완료</option>
+            </select>
+          </div>
+          
+          <div class="select-wrapper">
+            <label for="filter-submit" class="sr-only">제출 방식 필터</label>
+            <select id="filter-submit" onchange="handleFilterChange()">
+              <option value="all">모든 제출 방식</option>
+              <option value="email">이메일 제출</option>
+              <option value="lms">LMS 제출</option>
+              <option value="print">출력물 제출</option>
+              <option value="etc">기타</option>
+            </select>
+          </div>
+
+          <button onclick="openAddModal()" class="btn btn-primary" id="btn-add-assignment">
+            <i class="fa-solid fa-plus"></i> 과제 추가
+          </button>
+        </div>
+      </section>
+
+      <!-- 5. 과제 카드 목록 그리드 -->
+      <section class="assignments-section">
+        <div class="section-header-flex">
+          <h2 class="section-title"><i class="fa-solid fa-list-check"></i> 나의 과제 목록</h2>
+          <span class="assignment-total-count">총 <span id="total-assignment-count">0</span>개</span>
+        </div>
+        
+        <div class="assignments-grid" id="assignments-grid-container">
+          <!-- JS를 통해 과제 카드들이 동적으로 생성됨 -->
+        </div>
+
+        <!-- 검색 결과가 없을 때의 UI -->
+        <div id="empty-state" class="empty-state hidden">
+          <i class="fa-regular fa-clipboard empty-icon"></i>
+          <h3>등록된 과제가 없거나 필터 조건에 맞는 과제가 없습니다.</h3>
+          <p>새로운 과제를 추가해 학업 일정을 관리해보세요!</p>
+          <button onclick="openAddModal()" class="btn btn-primary btn-sm mt-3">첫 과제 등록하기</button>
+        </div>
+      </section>
+      
+    </main>
+
+    <!-- 푸터 -->
+    <footer class="app-footer">
+      <p>&copy; 2026 과제매니저. All rights reserved. 기말대체 과제 제출용 (GitHub Pages 배포)</p>
+    </footer>
+  </div>
+
+  <!-- ==================== 모달 영역 ==================== -->
+
+  <!-- 1. 과제 등록 및 수정 모달 -->
+  <div id="assignment-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="modal-title">과제 등록</h2>
+        <button onclick="closeAssignmentModal()" class="modal-close-btn" title="닫기">&times;</button>
+      </div>
+      <form id="assignment-form" onsubmit="event.preventDefault(); saveAssignment();">
+        <input type="hidden" id="modal-assignment-id">
+        
+        <div class="form-row">
+          <div class="form-group col-6">
+            <label for="form-subject">수업명 <span class="required">*</span></label>
+            <input type="text" id="form-subject" placeholder="예: 웹프로그래밍" required>
+          </div>
+          <div class="form-group col-6">
+            <label for="form-title">과제 제목 <span class="required">*</span></label>
+            <input type="text" id="form-title" placeholder="예: 기말 대체 웹사이트 개발" required>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group col-6">
+            <label for="form-due-date">마감일 <span class="required">*</span></label>
+            <input type="date" id="form-due-date" required>
+          </div>
+          <div class="form-group col-6">
+            <label for="form-due-time">마감 시간 <span class="required">*</span></label>
+            <input type="time" id="form-due-time" required>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group col-6">
+            <label for="form-submit-method">제출 방식 <span class="required">*</span></label>
+            <select id="form-submit-method" required>
+              <option value="email">이메일 제출</option>
+              <option value="lms">LMS 제출</option>
+              <option value="print">출력물 제출</option>
+              <option value="etc">기타</option>
+            </select>
+          </div>
+          <div class="form-group col-6">
+            <label for="form-status">진행 상태 <span class="required">*</span></label>
+            <select id="form-status" required>
+              <option value="todo">시작 전</option>
+              <option value="in_progress">진행 중</option>
+              <option value="draft">초안 완료</option>
+              <option value="done">제출 완료</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="form-description">과제 설명</label>
+          <textarea id="form-description" rows="3" placeholder="과제 세부 내용이나 메모를 작성하세요..."></textarea>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group col-6">
+            <label for="form-volume">분량</label>
+            <input type="text" id="form-volume" placeholder="예: A4 3장 이내, 코드 파일 제출">
+          </div>
+          <div class="form-group col-6">
+            <label for="form-criteria">평가 기준</label>
+            <input type="text" id="form-criteria" placeholder="예: 디자인 완성도 40%, 기능 완성도 60%">
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" onclick="closeAssignmentModal()" class="btn btn-secondary">취소</button>
+          <button type="submit" class="btn btn-primary" id="btn-save-submit">저장하기</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 2. 과제 상세 보기 모달 -->
+  <div id="detail-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="detail-title">
+    <div class="modal-card detail-card">
+      <div class="modal-header">
+        <span class="detail-subject-badge" id="detail-subject">수업명</span>
+        <button onclick="closeDetailModal()" class="modal-close-btn" title="닫기">&times;</button>
+      </div>
+      <div class="detail-body">
+        <h2 id="detail-title" class="detail-main-title">과제 제목</h2>
+        
+        <!-- 핵심 메타 정보 요약 그리드 -->
+        <div class="detail-meta-grid">
+          <div class="meta-item">
+            <span class="meta-label"><i class="fa-regular fa-calendar-check"></i> 마감 시간</span>
+            <span class="meta-value" id="detail-due-datetime">2026-06-25 18:00</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label"><i class="fa-regular fa-clock"></i> 남은 시간</span>
+            <span class="meta-value highlight-remaining" id="detail-remaining-time">D-4</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label"><i class="fa-solid fa-paper-plane"></i> 제출 방식</span>
+            <span class="meta-value" id="detail-submit-method">LMS 제출</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label"><i class="fa-solid fa-spinner"></i> 진행 상태</span>
+            <div class="select-wrapper status-inline-edit">
+              <select id="detail-status-select" onchange="handleDetailStatusChange()" title="상세 정보에서 상태 즉시 변경">
+                <option value="todo">시작 전</option>
+                <option value="in_progress">진행 중</option>
+                <option value="draft">초안 완료</option>
+                <option value="done">제출 완료</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <hr class="detail-divider">
+
+        <!-- 본문 정보 -->
+        <div class="detail-section">
+          <h3><i class="fa-solid fa-align-left"></i> 과제 설명</h3>
+          <p id="detail-description" class="detail-text-content">과제 설명이 없습니다.</p>
+        </div>
+
+        <div class="detail-section-row">
+          <div class="detail-section">
+            <h3><i class="fa-solid fa-file-invoice"></i> 분량</h3>
+            <p id="detail-volume" class="detail-text-content">분량 정보가 없습니다.</p>
+          </div>
+          <div class="detail-section">
+            <h3><i class="fa-solid fa-star"></i> 평가 기준</h3>
+            <p id="detail-criteria" class="detail-text-content">평가 기준 정보가 없습니다.</p>
+          </div>
+        </div>
+      </div>
+      
+      <div class="modal-footer detail-modal-footer">
+        <div class="left-actions">
+          <button onclick="handleDeleteFromDetail()" class="btn btn-danger btn-outline">
+            <i class="fa-regular fa-trash-can"></i> 삭제
+          </button>
+        </div>
+        <div class="right-actions">
+          <button onclick="handleEditFromDetail()" class="btn btn-primary-light">
+            <i class="fa-regular fa-pen-to-square"></i> 수정
+          </button>
+          <button onclick="closeDetailModal()" class="btn btn-secondary">닫기</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom Scripts -->
+  <script src="script.js"></script>
+</body>
+</html>
